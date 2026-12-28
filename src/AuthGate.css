@@ -1,0 +1,217 @@
+/* ==============================
+   AUTH PAGE
+============================== */
+
+.auth-page {
+  min-height: 100vh;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 30px 20px;
+  position: relative;
+  overflow: hidden;
+
+  background:
+    radial-gradient(circle at 15% 20%, #536dfe 0%, transparent 35%),
+    radial-gradient(circle at 85% 80%, #a855f7 0%, transparent 35%),
+    linear-gradient(135deg, #101a43, #172554, #312e81);
+}
+
+/* Authenticator Card */
+
+.auth-page [data-amplify-authenticator] {
+  width: 100%;
+  max-width: 460px;
+  position: relative;
+  z-index: 2;
+}
+
+.auth-page [data-amplify-router] {
+  border-radius: 20px;
+  overflow: hidden;
+  box-shadow: 0 25px 70px rgba(0, 0, 0, 0.35);
+  border: 1px solid rgba(255, 255, 255, 0.3);
+}
+
+/* ==============================
+   AUTH HEADER
+============================== */
+
+.auth-header {
+  text-align: center;
+  padding: 15px 10px 25px;
+}
+
+.auth-logo {
+  width: 65px;
+  height: 65px;
+  margin: 0 auto 15px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  border-radius: 20px;
+  font-size: 38px;
+  color: white;
+  background: linear-gradient(135deg, #2563eb, #9333ea);
+  box-shadow: 0 8px 25px rgba(79, 70, 229, 0.3);
+}
+
+.auth-header h1 {
+  font-size: 30px;
+  font-weight: 800;
+  color: #ffffff;
+  margin-bottom: 10px;
+  text-align: center;
+  white-space: nowrap;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+}
+
+.auth-header h1 span {
+  color: #38bdf8;
+  display: inline;
+}
+
+.auth-header p {
+  color: #e0e7ff;
+  font-size: 15px;
+  margin: 8px 0;
+  text-align: center;
+}
+
+.auth-divider {
+  height: 3px;
+  width: 55px;
+  border-radius: 10px;
+  margin: 20px auto;
+  background: linear-gradient(90deg, #2563eb, #9333ea);
+}
+
+.auth-header h2 {
+  font-size: 17px;
+  color: #334155;
+}
+
+.auth-subtitle {
+  line-height: 1.6;
+}
+
+/* ==============================
+   BACKGROUND DECORATION
+============================== */
+
+.auth-decoration {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(2px);
+  opacity: 0.15;
+  pointer-events: none;
+}
+
+.decoration-one {
+  width: 300px;
+  height: 300px;
+  background: #60a5fa;
+  top: -100px;
+  left: -100px;
+}
+
+.decoration-two {
+  width: 350px;
+  height: 350px;
+  background: #c084fc;
+  bottom: -150px;
+  right: -100px;
+}
+
+/* ==============================
+   USER PROFILE & LOGOUT
+============================== */
+
+.logout-container {
+  position: fixed;
+  top: 95px;
+  right: 25px;
+  z-index: 1000;
+
+  display: flex;
+  align-items: center;
+  gap: 12px;
+
+  width: auto;
+  max-width: calc(100vw - 40px);
+  padding: 7px 9px 7px 14px;
+
+  background: rgba(21, 31, 49, 0.96);
+  border: 1px solid #29364b;
+  border-radius: 12px;
+
+  box-shadow: 0 5px 20px rgba(0, 0, 0, 0.18);
+  backdrop-filter: blur(12px);
+}
+
+.logout-container .user-email {
+  max-width: 230px;
+  overflow: hidden;
+
+  color: #e2e8f0;
+  font-size: 12px;
+  font-weight: 500;
+
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.logout-container button {
+  padding: 8px 13px;
+
+  background: linear-gradient(135deg, #6366f1, #8b5cf6);
+  color: white;
+
+  border: none;
+  border-radius: 8px;
+
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+
+  cursor: pointer;
+  transition: 0.2s ease;
+}
+
+.logout-container button:hover {
+  background: #4f46e5;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(99, 102, 241, 0.3);
+}
+
+/* ==============================
+   RESPONSIVE DESIGN
+============================== */
+
+@media (max-width: 600px) {
+
+  .auth-page {
+    padding: 15px;
+  }
+
+  .auth-header h1 {
+    font-size: 23px;
+  }
+
+  .logout-container {
+    top: 90px;
+    right: 10px;
+    gap: 7px;
+    padding: 6px 7px 6px 10px;
+  }
+
+  .logout-container .user-email {
+    max-width: 145px;
+    font-size: 10px;
+  }
+
+  .logout-container button {
+    padding: 7px 10px;
+    font-size: 11px;
+  }
+}
