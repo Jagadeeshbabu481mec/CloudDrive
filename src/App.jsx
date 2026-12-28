@@ -33,12 +33,16 @@ import {
   LoaderCircle,
   Moon,
   Sun,
-  Database
+  Database,
+  History,
+  Copy,
+  RotateCcw,
+  Link
 } from "lucide-react";
 
 import "./App.css";
 
-const API_URL = import.meta.env.VITE_API_URL
+const API_URL = import.meta.env.VITE_API_URL;
 
 function App() {
   const [files, setFiles] = useState([]);
@@ -74,6 +78,19 @@ function App() {
     return localStorage.getItem("clouddrive-theme") === "dark";
   });
 
+  // VERSION HISTORY STATES
+
+  const [versionTarget, setVersionTarget] = useState(null);
+  const [versions, setVersions] = useState([]);
+  const [versionLoading, setVersionLoading] = useState(false);
+
+  // FILE SHARING STATES
+
+  const [shareTarget, setShareTarget] = useState(null);
+  const [shareExpiry, setShareExpiry] = useState(3600);
+  const [shareUrl, setShareUrl] = useState("");
+  const [shareLoading, setShareLoading] = useState(false);
+
   const fileInputRef = useRef(null);
 
   // THEME
@@ -91,34 +108,37 @@ function App() {
 
   // API REQUEST
 
- const apiRequest = async (body) => {
-  const session = await fetchAuthSession();
+  const apiRequest = async (body) => {
+    const session = await fetchAuthSession();
 
-  const token = session.tokens?.accessToken?.toString();
+    const token = session.tokens?.accessToken?.toString();
 
-  if (!token) {
-    throw new Error("Authentication token not found. Please login again.");
-  }
+    if (!token) {
+      throw new Error(
+        "Authentication token not found. Please login again."
+      );
+    }
 
-  const response = await fetch(API_URL, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      "Authorization": `Bearer ${token}`
-    },
-    body: JSON.stringify(body)
-  });
+    const response = await fetch(API_URL, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`
+      },
+      body: JSON.stringify(body)
+    });
 
-  const data = await response.json();
+    const data = await response.json();
 
-  if (!response.ok || data.error) {
-    throw new Error(
-      data.message || data.error || "Something went wrong"
-    );
-  }
+    if (!response.ok || data.error) {
+      throw new Error(
+        data.message || data.error || "Something went wrong"
+      );
+    }
 
-  return data;
-}; 
+    return data;
+  };
+
   // STORAGE
 
   const fetchStorage = async () => {
@@ -494,17 +514,13 @@ function App() {
 
     const oldKey = renameTarget.key;
 
-    const newKey = oldKey.includes("/")
-      ? oldKey.slice(0, oldKey.lastIndexOf("/") + 1) + newName
-      : newName;
-
     try {
       setLoading(true);
 
       await apiRequest({
         action: "rename",
         oldName: oldKey,
-        newName: newKey,
+        newName,
         fileName: oldKey
       });
 
@@ -568,6 +584,114 @@ function App() {
     }
   };
 
+  // VERSION HISTORY
+
+  const openVersionHistory = async (file) => {
+    setVersionTarget(file);
+    setVersions([]);
+    setActiveMenu(null);
+
+    try {
+      setVersionLoading(true);
+
+      const data = await apiRequest({
+        action: "versionHistory",
+        fileName: file.key
+      });
+
+      setVersions(data.versions || []);
+
+    } catch (error) {
+      alert("Unable to load version history: " + error.message);
+      setVersionTarget(null);
+
+    } finally {
+      setVersionLoading(false);
+    }
+  };
+
+  // RESTORE VERSION
+
+  const restoreVersion = async (versionId) => {
+    if (!versionTarget) return;
+
+    const confirmed = window.confirm(
+      "Are you sure you want to restore this version?"
+    );
+
+    if (!confirmed) return;
+
+    try {
+      setVersionLoading(true);
+
+      await apiRequest({
+        action: "restoreVersion",
+        fileName: versionTarget.key,
+        versionId
+      });
+
+      alert("File version restored successfully!");
+
+      const data = await apiRequest({
+        action: "versionHistory",
+        fileName: versionTarget.key
+      });
+
+      setVersions(data.versions || []);
+
+      await fetchFiles(currentPrefix);
+      await fetchStorage();
+
+    } catch (error) {
+      alert("Restore failed: " + error.message);
+
+    } finally {
+      setVersionLoading(false);
+    }
+  };
+
+  // FILE SHARING
+
+  const openShareModal = (file) => {
+    setShareTarget(file);
+    setShareExpiry(3600);
+    setShareUrl("");
+    setShareLoading(false);
+    setActiveMenu(null);
+  };
+
+  const generateShareLink = async () => {
+    if (!shareTarget) return;
+
+    try {
+      setShareLoading(true);
+
+      const data = await apiRequest({
+        action: "share",
+        fileName: shareTarget.key,
+        expiresIn: Number(shareExpiry)
+      });
+
+      setShareUrl(data.shareUrl);
+
+    } catch (error) {
+      alert("Share link generation failed: " + error.message);
+
+    } finally {
+      setShareLoading(false);
+    }
+  };
+
+  const copyShareLink = async () => {
+    try {
+      await navigator.clipboard.writeText(shareUrl);
+      alert("Share link copied!");
+
+    } catch (error) {
+      alert("Unable to copy link.");
+    }
+  };
+
   // ICON
 
   const getFileIcon = (fileName) => {
@@ -614,7 +738,6 @@ function App() {
     setSearchTerm("");
     fetchFiles("");
   };
-
   return (
     <div
       className={`app-container ${
@@ -875,71 +998,84 @@ function App() {
           )}
 
           {/* PROVIDER CARDS */}
-          {/* PROVIDER CARDS */}
 
-{view === "dashboard" && (
-  <section className="provider-section">
+          {view === "dashboard" && (
+            <section className="provider-section">
 
-    <div className="section-heading">
-      <div>
-        <h2>Cloud Storage Providers</h2>
-        <p>Connect and manage your cloud platforms</p>
-      </div>
+              <div className="section-heading">
+                <div>
+                  <h2>Cloud Storage Providers</h2>
+                  <p>Connect and manage your cloud platforms</p>
+                </div>
 
-      <span className="provider-demo-label">
-        3 Platforms
-      </span>
-    </div>
+                <span className="provider-demo-label">
+                  3 Platforms
+                </span>
+              </div>
 
-    <div className="provider-grid">
+              <div className="provider-grid">
 
-      {[
-        { name: "Dropbox", className: "dropbox-logo", icon: "✣" },
-        { name: "Google Drive", className: "google-logo", icon: "G" },
-        { name: "OneDrive", className: "onedrive-logo", icon: "☁" }
-      ].map((provider) => (
+                {[
+                  {
+                    name: "Dropbox",
+                    className: "dropbox-logo",
+                    icon: "✣"
+                  },
+                  {
+                    name: "Google Drive",
+                    className: "google-logo",
+                    icon: "G"
+                  },
+                  {
+                    name: "OneDrive",
+                    className: "onedrive-logo",
+                    icon: "☁"
+                  }
+                ].map((provider) => (
 
-        <div className="provider-card" key={provider.name}>
+                  <div className="provider-card" key={provider.name}>
 
-          <div className="provider-heading">
-            <div className={`provider-logo ${provider.className}`}>
-              <span>{provider.icon}</span>
-            </div>
+                    <div className="provider-heading">
+                      <div className={`provider-logo ${provider.className}`}>
+                        <span>{provider.icon}</span>
+                      </div>
 
-            <div>
-              <h3>{provider.name}</h3>
-              <p>Cloud Storage</p>
-            </div>
-          </div>
+                      <div>
+                        <h3>{provider.name}</h3>
+                        <p>Cloud Storage</p>
+                      </div>
+                    </div>
 
-          <div className="provider-usage-row">
-            <span>0 GB Used</span>
-            <span>Not Connected</span>
-          </div>
+                    <div className="provider-usage-row">
+                      <span>0 GB Used</span>
+                      <span>Not Connected</span>
+                    </div>
 
-          <div className="provider-progress">
-            <div style={{ width: "0%" }} />
-          </div>
+                    <div className="provider-progress">
+                      <div style={{ width: "0%" }} />
+                    </div>
 
-          <div className="provider-footer">
-            <span>0% Used</span>
+                    <div className="provider-footer">
+                      <span>0% Used</span>
 
-            <button
-              className="connect-provider-btn"
-              onClick={() =>
-                alert(`${provider.name} integration is coming soon!`)
-              }
-            >
-              Connect Platform
-            </button>
-          </div>
+                      <button
+                        className="connect-provider-btn"
+                        onClick={() =>
+                          alert(
+                            `${provider.name} integration is coming soon!`
+                          )
+                        }
+                      >
+                        Connect Platform
+                      </button>
+                    </div>
 
-        </div>
-      ))}
+                  </div>
+                ))}
 
-    </div>
-  </section>
-)}
+              </div>
+            </section>
+          )}
 
           {/* FOLDERS */}
 
@@ -1225,6 +1361,20 @@ function App() {
                             </button>
 
                             <button
+                              onClick={() => openVersionHistory(file)}
+                            >
+                              <History size={16} />
+                              Version History
+                            </button>
+
+                            <button
+                              onClick={() => openShareModal(file)}
+                            >
+                              <Share2 size={16} />
+                              Share File
+                            </button>
+
+                            <button
                               onClick={() => startMove(file)}
                             >
                               <FolderInput size={16} />
@@ -1343,6 +1493,20 @@ function App() {
                           </button>
 
                           <button
+                            onClick={() => openVersionHistory(file)}
+                          >
+                            <History size={16} />
+                            Version History
+                          </button>
+
+                          <button
+                            onClick={() => openShareModal(file)}
+                          >
+                            <Share2 size={16} />
+                            Share File
+                          </button>
+
+                          <button
                             onClick={() => startMove(file)}
                           >
                             <FolderInput size={16} />
@@ -1377,7 +1541,6 @@ function App() {
         </section>
 
       </main>
-
       {/* PREVIEW MODAL */}
 
       {preview && (
@@ -1385,12 +1548,10 @@ function App() {
           className="modal-backdrop"
           onClick={() => setPreview(null)}
         >
-
           <div
             className="preview-modal"
             onClick={(e) => e.stopPropagation()}
           >
-
             <div className="modal-heading">
               <h3>{preview.name}</h3>
 
@@ -1402,41 +1563,32 @@ function App() {
             <div className="preview-content">
 
               {preview.loading ? (
-
                 <div className="preview-loading">
                   <LoaderCircle className="spin" />
                   Loading preview...
                 </div>
-
               ) : [
                 "png", "jpg", "jpeg", "gif",
                 "webp", "bmp", "svg"
               ].includes(preview.type) ? (
-
                 <img
                   src={preview.url}
                   alt={preview.name}
                 />
-
               ) : preview.type === "pdf" ? (
-
                 <iframe
                   title={preview.name}
                   src={preview.url}
                 />
-
               ) : [
                 "mp4", "webm", "mov", "ogg"
               ].includes(preview.type) ? (
-
                 <video
                   src={preview.url}
                   controls
                   autoPlay
                 />
-
               ) : (
-
                 <a
                   href={preview.url}
                   target="_blank"
@@ -1444,13 +1596,10 @@ function App() {
                 >
                   Open file
                 </a>
-
               )}
 
             </div>
-
           </div>
-
         </div>
       )}
 
@@ -1461,12 +1610,10 @@ function App() {
           className="modal-backdrop"
           onClick={() => setRenameTarget(null)}
         >
-
           <div
             className="action-modal"
             onClick={(e) => e.stopPropagation()}
           >
-
             <div className="modal-heading">
               <h3>Rename file</h3>
 
@@ -1502,9 +1649,7 @@ function App() {
               </button>
 
             </div>
-
           </div>
-
         </div>
       )}
 
@@ -1515,12 +1660,10 @@ function App() {
           className="modal-backdrop"
           onClick={() => setMoveTarget(null)}
         >
-
           <div
             className="action-modal"
             onClick={(e) => e.stopPropagation()}
           >
-
             <div className="modal-heading">
               <h3>Move file to folder</h3>
 
@@ -1540,7 +1683,6 @@ function App() {
                 setMoveDestination(e.target.value)
               }
             >
-
               <option value="">Root folder</option>
 
               {folders.map((folder) => (
@@ -1551,7 +1693,6 @@ function App() {
                   {folder.name}
                 </option>
               ))}
-
             </select>
 
             <p className="modal-help">
@@ -1576,9 +1717,236 @@ function App() {
               </button>
 
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* VERSION HISTORY MODAL */}
+
+      {versionTarget && (
+        <div
+          className="modal-backdrop"
+          onClick={() => setVersionTarget(null)}
+        >
+          <div
+            className="action-modal version-modal"
+            onClick={(e) => e.stopPropagation()}
+          >
+
+            <div className="modal-heading">
+              <div>
+                <h3>
+                  <History size={20} />
+                  Version History
+                </h3>
+
+                <p className="modal-help">
+                  {versionTarget.name || versionTarget.key}
+                </p>
+              </div>
+
+              <button onClick={() => setVersionTarget(null)}>
+                <X size={20} />
+              </button>
+            </div>
+
+            {versionLoading ? (
+              <div className="preview-loading">
+                <LoaderCircle className="spin" />
+                Loading versions...
+              </div>
+            ) : versions.length === 0 ? (
+              <p className="empty-files">
+                No previous versions found.
+              </p>
+            ) : (
+              <div className="version-list">
+
+                {versions.map((version) => (
+                  <div
+                    className="version-item"
+                    key={version.versionId}
+                  >
+
+                    <div className="version-info">
+                      <div className="version-title">
+                        <History size={17} />
+
+                        <strong>
+                          {version.isLatest
+                            ? "Current Version"
+                            : "Previous Version"}
+                        </strong>
+
+                        {version.isLatest && (
+                          <span className="version-badge">
+                            Latest
+                          </span>
+                        )}
+                      </div>
+
+                      <p>
+                        {version.lastModified
+                          ? new Date(
+                              version.lastModified
+                            ).toLocaleString()
+                          : "Unknown date"}
+                      </p>
+
+                      <p>
+                        Size: {formatFileSize(version.size)}
+                      </p>
+
+                      <p
+                        className="version-id"
+                        title={version.versionId}
+                      >
+                        ID: {version.versionId}
+                      </p>
+                    </div>
+
+                    {!version.isLatest && (
+                      <button
+                        className="secondary-button"
+                        onClick={() =>
+                          restoreVersion(version.versionId)
+                        }
+                        disabled={versionLoading}
+                      >
+                        <RotateCcw size={15} />
+                        Restore
+                      </button>
+                    )}
+
+                  </div>
+                ))}
+
+              </div>
+            )}
+
+            <div className="modal-buttons">
+              <button
+                className="secondary-button"
+                onClick={() => setVersionTarget(null)}
+              >
+                Close
+              </button>
+            </div>
 
           </div>
+        </div>
+      )}
 
+      {/* SHARE FILE MODAL */}
+
+      {shareTarget && (
+        <div
+          className="modal-backdrop"
+          onClick={() => setShareTarget(null)}
+        >
+          <div
+            className="action-modal share-modal"
+            onClick={(e) => e.stopPropagation()}
+          >
+
+            <div className="modal-heading">
+              <div>
+                <h3>
+                  <Share2 size={20} />
+                  Share File
+                </h3>
+
+                <p className="modal-help">
+                  {shareTarget.name || shareTarget.key}
+                </p>
+              </div>
+
+              <button onClick={() => setShareTarget(null)}>
+                <X size={20} />
+              </button>
+            </div>
+
+            <label htmlFor="share-expiry">
+              Link Expiration
+            </label>
+
+            <select
+              id="share-expiry"
+              value={shareExpiry}
+              onChange={(e) => {
+                setShareExpiry(Number(e.target.value));
+                setShareUrl("");
+              }}
+            >
+              <option value={3600}>1 Hour</option>
+              <option value={86400}>1 Day</option>
+              <option value={604800}>7 Days</option>
+            </select>
+
+            <p className="modal-help">
+              Anyone with this link can access the file until it expires.
+            </p>
+
+            <button
+              className="primary-button"
+              onClick={generateShareLink}
+              disabled={shareLoading}
+            >
+              {shareLoading ? (
+                <>
+                  <LoaderCircle className="spin" size={16} />
+                  Generating...
+                </>
+              ) : (
+                <>
+                  <Link size={16} />
+                  Generate Share Link
+                </>
+              )}
+            </button>
+
+            {shareUrl && (
+              <div className="share-link-container">
+
+                <label>Share Link</label>
+
+                <div className="share-link-box">
+                  <input
+                    type="text"
+                    readOnly
+                    value={shareUrl}
+                  />
+
+                  <button
+                    onClick={copyShareLink}
+                    title="Copy link"
+                  >
+                    <Copy size={17} />
+                  </button>
+                </div>
+
+                <p className="modal-help">
+                  Your sharing link expires after{" "}
+                  {shareExpiry === 3600
+                    ? "1 hour"
+                    : shareExpiry === 86400
+                    ? "1 day"
+                    : "7 days"}.
+                </p>
+
+              </div>
+            )}
+
+            <div className="modal-buttons">
+              <button
+                className="secondary-button"
+                onClick={() => setShareTarget(null)}
+              >
+                Close
+              </button>
+            </div>
+
+          </div>
         </div>
       )}
 
@@ -1587,3 +1955,4 @@ function App() {
 }
 
 export default App;
+  
